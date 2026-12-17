@@ -83,7 +83,8 @@ busy.
 Each job Hirebase returns through Alexandria costs **2 Firecrawl credits**. The free Firecrawl plan gives 1,000
 credits a month, so the bot asks for at most **15 jobs per run**: 15 x 2 x 31 days = 930 credits. Manual runs use the
 same budget, so use a small **max_jobs** for extra runs. Finding a job you have already seen still costs credits,
-which is why the bot asks only for jobs Hirebase first indexed since the previous run.
+so after the first run (which looks back 7 days) the bot asks only for jobs posted since the day of the previous run.
+Jobs posted earlier on that same day can come back once more; those are recognised and not added twice.
 
 The cap is `max_jobs_per_run` in `config.yaml`, split across the queries by their `limit` values (they must add up
 to the cap or less, or the run refuses to start).
@@ -155,7 +156,8 @@ Hirebase also sells the same search directly ($5 per 1,000 jobs after 1,000 free
 | `cannot open sheet ... Share the sheet (Editor) with ...` | Share the sheet with the email shown (step 3.2), and check the Sheets API is enabled (step 2.3). |
 | `THIRD_PARTY_DATA_TERMS_REQUIRED` | Accept Hirebase's terms in Firecrawl (step 1.3). |
 | `paid_plan_required` or a 402 / insufficient credits error | The Firecrawl credits for the month are used up. Wait for the monthly reset or lower `max_jobs_per_run`. |
-| Warning `provider rejected ingested_after/ingested_before` | Alexandria didn't accept the "only new jobs" filter; the bot fell back to plain "last 7 days" and dedupes itself. Works, but repeat jobs cost credits. |
+| `invalid_option: jobs/search does not take X` | Alexandria accepts fewer search options than Hirebase's own API (the accepted list is in `config.yaml`). The bot drops the refused option, retries, and logs the warning below. |
+| Warning `provider does not accept X; dropped it and retried` | Remove `X` from `config.yaml` so runs don't make the extra call. |
 | `some queries failed; the next run will retry` | A temporary upstream error. The next run covers the same time window. |
 
 If the repository has no commits for 60 days, GitHub pauses scheduled workflows and emails you. Re-enable it from
@@ -165,6 +167,10 @@ the Actions tab (**Daily job search, Enable workflow**).
 
 - With 15 jobs a day, the bot sees the 15 most relevant new postings per day, not all of them. Postings that miss a
   day's cut are not picked up later.
+- "New since the last run" uses the date the job board reports. A job Hirebase finds a few days after it was posted
+  can be missed, and a board that resets the date on a repost can bring an old job back (it won't be added twice).
+- The search asks for 0-3 years of experience, so listings with no stated years may not be returned at all
+  (Alexandria has no option to include them).
 - "Remote" eligibility is read from the posting text, so some country-restricted remote jobs will slip through
   (marked "check eligibility").
 - Years of experience are often missing from listings; those jobs are kept as Unknown rather than dropped.

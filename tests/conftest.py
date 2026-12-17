@@ -10,6 +10,7 @@ import pytest
 from firecrawl.v2.types import AlexandriaScrapeData
 
 from jobbot.config import load_config
+from jobbot.sources import AlexandriaSource
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -25,20 +26,41 @@ def cfg():
     return load_config(ROOT / "config.yaml")
 
 
-class FakeFirecrawl:
-    """Stands in for firecrawl.Firecrawl.scrape_alexandria; returns recorded Hirebase responses."""
+# Options Alexandria's hirebase/jobs/search accepted on 2026-12-17, copied from its invalid_option error.
+ALEXANDRIA_JOB_SEARCH_OPTIONS = frozenset(
+    "job_titles, keywords, company_keywords, company_name, company_domain, company_slug, location_types, "
+    "geo_locations, geofilter_params, experience, experience_levels, yoe, job_types, job_category, company_sizes, "
+    "funding_types, industry, sub_industry, salary, currency, days_ago, date_posted_from, date_posted_to, "
+    "technology_slugs, visa, hide_recruiting_agencies, sort_by, page, limit".split(", ")
+)
 
-    def __init__(self, reject_window: bool = False, error_for: set[str] | None = None):
+
+class FakeFirecrawl:
+    """Stands in for firecrawl.Firecrawl.scrape_alexandria; returns recorded Hirebase responses.
+
+    Like the real service, it refuses options outside ALEXANDRIA_JOB_SEARCH_OPTIONS (unless strict=False).
+    """
+
+    def __init__(self, error_for: set[str] | None = None, strict: bool = True, extra_rejected: frozenset = frozenset()):
         self.calls: list[list[dict[str, Any]]] = []
-        self.reject_window = reject_window
         self.error_for = error_for or set()
+        self.strict = strict
+        self.extra_rejected = extra_rejected
 
     def _response_for(self, options: dict[str, Any]) -> dict[str, Any]:
-        if self.reject_window and "ingested_after" in options:
+        bad = [
+            k for k in options if (self.strict and k not in ALEXANDRIA_JOB_SEARCH_OPTIONS) or k in self.extra_rejected
+        ]
+        if bad:
+            valid = ", ".join(sorted(ALEXANDRIA_JOB_SEARCH_OPTIONS))
             return {
                 "provider": "hirebase",
                 "capability": "jobs/search",
-                "error": {"code": "INVALID_OPTIONS", "message": "Unknown option: ingested_after", "status": 400},
+                "error": {
+                    "code": "invalid_option",
+                    "message": f"jobs/search does not take {bad[0]}. Valid options: {valid}.",
+                    "status": 400,
+                },
             }
         if "Remote" in (options.get("location_types") or []):
             body = load_fixture("remote_search_response.json")
@@ -64,6 +86,13 @@ class FakeFirecrawl:
             creditsCost=sum(i.get("creditsCost", 0) for i in items),
             request_id=request_id,
         )
+
+
+class WindowSource(AlexandriaSource):
+    """A source that, like direct Hirebase, takes ingested_after/ingested_before."""
+
+    label = "fake source with ingested window"
+    supports_ingested_window = True
 
 
 class FakeWorksheet:

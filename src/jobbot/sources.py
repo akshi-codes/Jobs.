@@ -40,6 +40,8 @@ class SearchResult:
 
 class JobSource(Protocol):
     label: str
+    # Whether the source takes Hirebase's ingested_after/ingested_before (exact "new since last run").
+    supports_ingested_window: bool
 
     def search_many(self, requests: list[SearchRequest]) -> list[SearchResult]: ...
 
@@ -48,6 +50,7 @@ class AlexandriaSource:
     """Hirebase through Firecrawl Alexandria: firecrawl.scrape_alexandria([{provider, capability, options}])."""
 
     label = "Firecrawl Alexandria (hirebase/jobs/search)"
+    supports_ingested_window = False
 
     def __init__(self, client: Any):
         self.client = client
@@ -99,6 +102,7 @@ class HirebaseDirectSource:
     """Hirebase's own API (x-api-key). Billed by Hirebase per job returned, not in Firecrawl credits."""
 
     label = "Hirebase API (direct)"
+    supports_ingested_window = True
 
     def __init__(self, http: httpx.Client, api_key: str, retries: int = 2):
         self.http = http

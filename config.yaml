@@ -10,8 +10,9 @@ max_jobs_per_run: 15
 # Only listings posted in the last N days.
 days_ago: 7
 
-# Ask Hirebase only for jobs it first saw since the previous run (avoids paying twice for the same job).
-# Falls back automatically if the provider rejects these fields.
+# After the first run, ask only for jobs posted since the previous run's day (still never older than days_ago),
+# so the same top results aren't paid for again every day. The direct Hirebase source uses its exact
+# "first indexed since" filter instead.
 only_new_since_last_run: true
 first_run_lookback_days: 7
 
@@ -28,11 +29,14 @@ locations:
 exclude_title_terms: ["senior", "sr", "lead", "staff", "principal", "manager", "architect", "intern", "director", "head"]
 exclude_companies: []
 
-# Filters sent with every query (Hirebase field names).
+# Filters sent with every query (Hirebase field names). Alexandria's hirebase/jobs/search accepts only:
+# job_titles, keywords, company_keywords, company_name, company_domain, company_slug, location_types,
+# geo_locations, geofilter_params, experience, experience_levels, yoe, job_types, job_category, company_sizes,
+# funding_types, industry, sub_industry, salary, currency, days_ago, date_posted_from, date_posted_to,
+# technology_slugs, visa, hide_recruiting_agencies, sort_by, page, limit.
 shared_filters:
   experience: ["Entry", "Junior", "Mid"]
   yoe: {min: 0, max: 3}
-  include_yoe: "true"
   job_types: ["Full Time"]
   hide_recruiting_agencies: "true"
   sort_by: relevance

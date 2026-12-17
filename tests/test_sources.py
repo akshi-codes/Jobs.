@@ -44,9 +44,10 @@ def test_alexandria_terms_error_is_fatal():
 
 
 def test_alexandria_item_error_is_reported():
-    fake = FakeFirecrawl(reject_window=True)
-    [res] = AlexandriaSource(fake).search_many([SearchRequest("q", {"ingested_after": "x"})])
-    assert res.error_status == 400 and "ingested_after" in res.error and res.jobs == []
+    fake = FakeFirecrawl()
+    [res] = AlexandriaSource(fake).search_many([SearchRequest("q", {"include_yoe": "true"})])
+    assert res.error_status == 400 and res.jobs == []
+    assert res.error.startswith("invalid_option: jobs/search does not take include_yoe.")
 
 
 def _direct(handler):
