@@ -3,6 +3,9 @@
 # alexandria = Hirebase through Firecrawl (FIRECRAWL_API_KEY), hirebase = Hirebase API directly (HIREBASE_API_KEY)
 source: alexandria
 
+# Your timezone (IANA name, e.g. Asia/Kolkata, Europe/Berlin, America/New_York). Used for dates in the sheet.
+timezone: Asia/Kolkata
+
 # Budget. Each job returned costs 2 Firecrawl credits. Free tier = 1,000 credits/month,
 # so 15 jobs/run x 31 days x 2 = 930 credits. The per-query limits below must add up to this or less.
 max_jobs_per_run: 15

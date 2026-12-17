@@ -196,3 +196,19 @@ def test_repo_config_loads():
     from conftest import ROOT
 
     assert load_config(ROOT / "config.yaml").source == "alexandria"
+
+
+def test_timezone_drives_dates_and_summary(cfg):
+    cfg.timezone = "America/New_York"
+    _, sh, src, store = _setup()
+    run(cfg, src, store, max_jobs=3, now=NOW)
+    assert sh.tabs[DIGEST_TAB].grid[0][0].startswith("Run 2026-12-16 23:30 EST")
+    first_seen = sh.tabs[JOBS_TAB].grid[1][JOB_COLUMNS.index("First seen")]
+    assert first_seen == "2026-12-16"
+
+
+def test_unknown_timezone_is_rejected(cfg):
+    data = cfg.model_dump()
+    data["timezone"] = "Mars/Olympus"
+    with pytest.raises(ValidationError, match="unknown timezone"):
+        Config.model_validate(data)
