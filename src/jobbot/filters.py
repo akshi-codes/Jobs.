@@ -1,4 +1,4 @@
-"""Decide whether a job fits: experience (match / stretch / reject) and location (India or open remote)."""
+"""Decide whether a job fits: experience (match / stretch / reject) and location (your country or open remote)."""
 
 from __future__ import annotations
 
@@ -13,15 +13,34 @@ _YOE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PLACES = r"us|u\.s\.|usa|united states|canada|uk|united kingdom|eu|europe|latam|emea|germany|australia|india"
 _REMOTE_RESTRICTED_RE = re.compile(
-    r"\b(?:us|u\.s\.|usa|united states|canada|uk|eu|europe|latam|emea)[- ]?(?:only|based)\b"
-    r"|\bauthori[sz]ed to work in the (?:us|u\.s\.|united states|uk|eu)\b"
-    r"|\bmust (?:be|reside|live) (?:located |based )?in (?:the )?(?!india)(?:us|u\.s\.|usa|united states|canada|uk"
-    r"|europe|eu|germany|australia)\b"
+    rf"\b(?:{_PLACES})[- ]?(?:only|based)\b"
+    rf"|\bauthori[sz]ed to work in (?:the )?(?:{_PLACES})\b"
+    rf"|\bmust (?:be|reside|live) (?:located |based )?in (?:the )?(?:{_PLACES})\b"
     r"|\b(?:est|pst|cst|cet) (?:time ?zone|hours)\b"
-    r"|\bwithin the (?:us|united states|uk|eu)\b",
+    rf"|\bwithin (?:the )?(?:{_PLACES})\b",
     re.IGNORECASE,
 )
+
+# Other names a restriction may use for the configured country.
+_COUNTRY_ALIASES = {
+    "united states": ("us", "u.s.", "usa", "united states"),
+    "united kingdom": ("uk", "united kingdom"),
+}
+
+
+def restricted_elsewhere(text: str, country: str) -> bool:
+    """True if a remote posting limits applicants to somewhere other than `country`."""
+    country = country.lower()
+    names = _COUNTRY_ALIASES.get(country, (country,))
+    for m in _REMOTE_RESTRICTED_RE.finditer(text):
+        phrase = m.group(0).lower()
+        if any(re.search(rf"(?<![a-z]){re.escape(n)}(?![a-z])", phrase) for n in names):
+            continue
+        return True
+    return False
+
 
 LEVEL_TO_FIT = {
     "Entry-Level": "Match",
@@ -104,11 +123,11 @@ def check_location(job: Job, cfg: Config) -> tuple[str | None, str]:
 
     if is_remote:
         if in_country:
-            return "remote_india", f"Remote ({loc_cfg.country})"
+            return "remote_in_country", f"Remote ({loc_cfg.country})"
         if not loc_cfg.allow_remote_worldwide:
-            return None, "remote outside India"
+            return None, f"remote outside {loc_cfg.country}"
         text = " ".join([job.location_raw or "", job.requirements_summary, job.description])
-        if _REMOTE_RESTRICTED_RE.search(text):
+        if restricted_elsewhere(text, loc_cfg.country):
             return None, "remote, restricted to another country"
         countries = sorted({loc.country for loc in job.locations if loc.country})
         if countries:
@@ -116,11 +135,11 @@ def check_location(job: Job, cfg: Config) -> tuple[str | None, str]:
         return "remote_worldwide", "Remote (worldwide)"
 
     if not in_country:
-        return None, "not in India and not remote"
+        return None, f"not in {loc_cfg.country} and not remote"
     mode = job.location_type or "On-site"
     if preferred_hit:
         return "preferred_city", f"{preferred_hit} ({mode})"
-    return "india", f"India ({mode})"
+    return "in_country", f"{loc_cfg.country} ({mode})"
 
 
 def evaluate(job: Job, cfg: Config) -> Evaluation:

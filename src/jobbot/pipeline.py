@@ -5,12 +5,12 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
 from .config import Config
 from .filters import evaluate
-from .models import IST, Job, ScoredJob, now_utc, today_ist
+from .models import Job, ScoredJob, local_today, now_utc
 from .normalize import normalize_job
 from .scoring import score_job
 from .sheets import SheetStore, State
@@ -25,6 +25,7 @@ INGESTION_LAG = timedelta(hours=2)
 class RunReport:
     source: str
     dry_run: bool
+    tz: tzinfo = UTC
     window: tuple[datetime, datetime] | None = None
     requested: int = 0
     fetched: int = 0
@@ -40,7 +41,7 @@ class RunReport:
     state_advanced: bool = False
 
     def summary_line(self, now: datetime) -> str:
-        stamp = now.astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
+        stamp = now.astimezone(self.tz).strftime("%Y-%m-%d %H:%M %Z")
         credits = f"{self.credits:g} credits" if self.credits_known else "credits n/a"
         return (
             f"Run {stamp}: {self.fetched} fetched, {self.unique - self.already_seen} new, "
@@ -154,8 +155,8 @@ def run(
     now: datetime | None = None,
 ) -> RunReport:
     now = now or now_utc()
-    today = today_ist(now)
-    report = RunReport(source=source.label, dry_run=dry_run)
+    today = local_today(cfg.tz, now)
+    report = RunReport(source=source.label, dry_run=dry_run, tz=cfg.tz)
 
     if store:
         store.ensure_tabs()
@@ -175,7 +176,7 @@ def run(
         report.window = window
     elif cfg.only_new_since_last_run and state.last_window_end:
         # Day-level "posted since the last run", never older than days_ago.
-        last_run_day = state.last_window_end.astimezone(IST).date()
+        last_run_day = state.last_window_end.astimezone(cfg.tz).date()
         posted_from = max(last_run_day, today - timedelta(days=cfg.days_ago))
 
     cap = min(max_jobs or cfg.max_jobs_per_run, cfg.max_jobs_per_run)

@@ -13,8 +13,8 @@ TITLE_MAX = 20
 EXPERIENCE_POINTS = {"Match": 15, "Unknown": 10, "Stretch": 6}
 LOCATION_POINTS = {
     "preferred_city": 10,
-    "india": 8,
-    "remote_india": 9,
+    "in_country": 8,
+    "remote_in_country": 9,
     "remote_worldwide": 8,
     "remote_unclear": 4,
 }

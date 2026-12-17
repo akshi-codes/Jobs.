@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -41,6 +42,7 @@ class ScoringConfig(BaseModel):
 
 class Config(BaseModel):
     source: Literal["alexandria", "hirebase"] = "alexandria"
+    timezone: str = "Asia/Kolkata"
     max_jobs_per_run: int = Field(default=15, ge=1)
     days_ago: int = Field(default=7, ge=1)
     only_new_since_last_run: bool = True
@@ -53,8 +55,16 @@ class Config(BaseModel):
     queries: list[QueryConfig]
     scoring: ScoringConfig = Field(default_factory=ScoringConfig)
 
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
+
     @model_validator(mode="after")
     def _check_budget(self) -> Config:
+        try:
+            ZoneInfo(self.timezone)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown timezone {self.timezone!r}; use an IANA name like Asia/Kolkata") from exc
         total = sum(q.limit for q in self.queries)
         if total > self.max_jobs_per_run:
             raise ValueError(f"query limits add up to {total}, more than max_jobs_per_run={self.max_jobs_per_run}")

@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta, timezone
-
-IST = timezone(timedelta(hours=5, minutes=30))
+from datetime import UTC, date, datetime, tzinfo
 
 
 @dataclass
@@ -55,7 +53,7 @@ class Evaluation:
     experience_fit: str = ""  # Match / Stretch / Unknown
     experience_note: str = ""
     location_note: str = ""
-    location_points_key: str = ""  # preferred_city / india / remote_india / remote_worldwide / remote_unclear
+    location_points_key: str = ""  # preferred_city / in_country / remote_in_country / remote_worldwide / remote_unclear
     reject_reason: str = ""
 
 
@@ -74,5 +72,5 @@ def now_utc() -> datetime:
     return datetime.now(UTC)
 
 
-def today_ist(now: datetime | None = None) -> date:
-    return (now or now_utc()).astimezone(IST).date()
+def local_today(tz: tzinfo, now: datetime | None = None) -> date:
+    return (now or now_utc()).astimezone(tz).date()

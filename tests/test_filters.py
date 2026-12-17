@@ -1,7 +1,7 @@
 import pytest
 from conftest import load_fixture
 
-from jobbot.filters import evaluate, yoe_from_text
+from jobbot.filters import evaluate, restricted_elsewhere, yoe_from_text
 from jobbot.normalize import normalize_job
 
 
@@ -39,7 +39,7 @@ def test_fixture_jobs(jobs, cfg, md5, keep, fit, reason_part):
 def test_location_keys(jobs, cfg):
     assert evaluate(jobs["aaa111"], cfg).location_points_key == "preferred_city"
     assert evaluate(jobs["ccc333"], cfg).location_note == "Hyderabad (In-Person)"
-    assert evaluate(jobs["ggg777"], cfg).location_points_key == "india"
+    assert evaluate(jobs["ggg777"], cfg).location_points_key == "in_country"
     assert evaluate(jobs["eee555"], cfg).location_points_key == "remote_worldwide"
 
 
@@ -54,7 +54,7 @@ def test_remote_with_foreign_country_but_no_restriction_is_flagged(jobs, cfg):
 def test_remote_listing_india_is_kept(jobs, cfg):
     job = jobs["ddd444"]
     job.locations[0].country = "India"
-    assert evaluate(job, cfg).location_points_key == "remote_india"
+    assert evaluate(job, cfg).location_points_key == "remote_in_country"
 
 
 def test_unknown_yoe_uses_level(jobs, cfg):
@@ -88,3 +88,30 @@ def test_non_full_time_and_agency_rejected(jobs, cfg):
     job.job_type = "Full Time"
     job.recruiter_agency = True
     assert evaluate(job, cfg).reject_reason == "recruiting agency"
+
+
+def test_other_country_users_get_their_own_labels(jobs, cfg):
+    cfg.locations.country = "Germany"
+    cfg.locations.preferred_cities = ["Berlin"]
+    berlin = jobs["hhh888"]
+    ev = evaluate(berlin, cfg)
+    assert ev.keep and ev.location_points_key == "preferred_city" and ev.location_note == "Berlin (In-Person)"
+    assert evaluate(jobs["aaa111"], cfg).reject_reason == "location: not in Germany and not remote"
+
+
+@pytest.mark.parametrize(
+    "text, country, restricted",
+    [
+        ("Remote (US only).", "India", True),
+        ("Remote (US only).", "United States", False),
+        ("Must be authorized to work in the United States.", "United States", False),
+        ("You must reside in Germany.", "Germany", False),
+        ("You must reside in Germany.", "India", True),
+        ("Must be based in India.", "India", False),
+        ("Must be based in India.", "Canada", True),
+        ("Work EST hours.", "India", True),
+        ("Async team across time zones; we trust you.", "India", False),
+    ],
+)
+def test_remote_restrictions_respect_your_country(text, country, restricted):
+    assert restricted_elsewhere(text, country) is restricted
