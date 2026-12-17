@@ -1,0 +1,51 @@
+name: Daily job search
+
+on:
+  schedule:
+    - cron: "30 4 * * *" # 04:30 UTC = 10:00 IST, every day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: fetch and print, write nothing to the sheet (still spends credits)"
+        type: boolean
+        default: false
+      max_jobs:
+        description: "Lower the job cap for this run (blank = config.yaml value)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobbot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install .
+
+      - name: Run job search
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          HIREBASE_API_KEY: ${{ secrets.HIREBASE_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          MAX_JOBS: ${{ inputs.max_jobs }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$MAX_JOBS" ]; then args+=(--max-jobs "$MAX_JOBS"); fi
+          python -m jobbot run "${args[@]}"
