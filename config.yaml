@@ -1,0 +1,91 @@
+# Job search bot settings. Edit and push; the next scheduled run picks them up.
+
+# alexandria = Hirebase through Firecrawl (FIRECRAWL_API_KEY), hirebase = Hirebase API directly (HIREBASE_API_KEY)
+source: alexandria
+
+# Budget. Each job returned costs 2 Firecrawl credits. Free tier = 1,000 credits/month,
+# so 15 jobs/run x 31 days x 2 = 930 credits. The per-query limits below must add up to this or less.
+max_jobs_per_run: 15
+
+# Only listings posted in the last N days.
+days_ago: 7
+
+# Ask Hirebase only for jobs it first saw since the previous run (avoids paying twice for the same job).
+# Falls back automatically if the provider rejects these fields.
+only_new_since_last_run: true
+first_run_lookback_days: 7
+
+experience:
+  max_years: 2            # min required YOE <= this -> "Match"
+  stretch_below_years: 3  # min required YOE below this -> "Stretch"; at or above -> dropped
+  reject_levels: ["Senior", "Principal / Staff / Lead", "Executive"]
+
+locations:
+  country: India
+  preferred_cities: ["Bengaluru", "Bangalore", "Pune", "Hyderabad"]
+  allow_remote_worldwide: true
+
+exclude_title_terms: ["senior", "sr", "lead", "staff", "principal", "manager", "architect", "intern", "director", "head"]
+exclude_companies: []
+
+# Filters sent with every query (Hirebase field names).
+shared_filters:
+  experience: ["Entry", "Junior", "Mid"]
+  yoe: {min: 0, max: 3}
+  include_yoe: "true"
+  job_types: ["Full Time"]
+  hide_recruiting_agencies: "true"
+  sort_by: relevance
+
+queries:
+  - name: india-java-fullstack
+    limit: 7
+    job_titles: ["java developer", "java engineer", "full stack developer", "full stack engineer",
+                 "backend developer", "backend engineer", "software engineer", "software development engineer"]
+    keywords: ["java", "spring boot", "spring"]
+    geo_locations: [{country: India}]
+  - name: india-python-genai
+    limit: 4
+    job_titles: ["python developer", "backend engineer", "software engineer", "ai engineer", "genai engineer",
+                 "llm engineer"]
+    keywords: ["python", "fastapi", "rag", "llm"]
+    geo_locations: [{country: India}]
+  - name: remote
+    limit: 4
+    job_titles: ["java developer", "backend engineer", "full stack engineer", "software engineer", "python developer"]
+    keywords: ["java", "spring boot", "react", "python", "fastapi"]
+    location_types: ["Remote"]
+
+scoring:
+  # Weight per resume skill found in the job's skills, technologies or description.
+  skills:
+    java: 8
+    spring boot: 10
+    spring: 5
+    spring security: 3
+    hibernate: 3
+    jpa: 3
+    react: 7
+    rest: 4
+    microservices: 5
+    sql: 4
+    mysql: 3
+    postgresql: 3
+    mongodb: 2
+    javascript: 3
+    typescript: 2
+    python: 5
+    fastapi: 6
+    aws: 4
+    docker: 3
+    kafka: 3
+    junit: 2
+    mockito: 2
+    rag: 5
+    llm: 4
+    openai: 3
+    pgvector: 3
+    git: 1
+    maven: 2
+  skill_points_for_full_marks: 30
+  strong_title_terms: ["java", "full stack", "fullstack", "spring", "backend", "back end", "sde", "python", "ai engineer", "genai"]
