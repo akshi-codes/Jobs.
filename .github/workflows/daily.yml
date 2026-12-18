@@ -2,7 +2,7 @@ name: Daily job search
 
 on:
   schedule:
-    - cron: "0 10 * * *" # every day at 10:00 in the timezone below
+    - cron: "7 10 * * *" # every day at 10:07 in the timezone below; off :00, when GitHub delays or drops schedules
       timezone: "Asia/Kolkata"
   workflow_dispatch:
     inputs:

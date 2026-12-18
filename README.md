@@ -158,11 +158,12 @@ The time is set in [`.github/workflows/daily.yml`](.github/workflows/daily.yml),
 ```yaml
 on:
   schedule:
-    - cron: "0 10 * * *"        # minute hour day month weekday: 10:00 every day
+    - cron: "7 10 * * *"        # minute hour day month weekday: 10:07 every day
       timezone: "Asia/Kolkata"  # IANA name, e.g. "Europe/Berlin", "America/New_York"
 ```
 
-`"30 8 * * 1-5"` would be 08:30 on weekdays. GitHub can start scheduled runs late when it is busy, and it pauses
+`"37 8 * * 1-5"` would be 08:37 on weekdays. Avoid minute `0`: GitHub is busiest at the start of every hour and can
+delay or even drop scheduled runs then, so a few minutes past the hour is more reliable. It also pauses
 schedules in repositories with no activity for 60 days (it emails you; re-enable from the Actions tab).
 
 ### Stay inside the free credit budget
