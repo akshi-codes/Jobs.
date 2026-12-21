@@ -151,18 +151,24 @@ scoring:
 
 Keep the other settings as they are. The two `limit` values add up to 15, which fits the free budget below.
 
-### Set the schedule and timezone
+### Set the schedule
 
-The time is set in [`.github/workflows/daily.yml`](.github/workflows/daily.yml), in your own local time:
+The time is set in [`.github/workflows/daily.yml`](.github/workflows/daily.yml), **in UTC**:
 
 ```yaml
 on:
   schedule:
-    - cron: "7 10 * * *"        # minute hour day month weekday: 10:07 every day
-      timezone: "Asia/Kolkata"  # IANA name, e.g. "Europe/Berlin", "America/New_York"
+    - cron: "37 4 * * *"  # minute hour day month weekday, UTC: 04:37 UTC = 10:07 IST every day
 ```
 
-`"37 8 * * 1-5"` would be 08:37 on weekdays. Avoid minute `0`: GitHub is busiest at the start of every hour and can
+To pick your time, subtract your UTC offset from your local time. India is UTC+5:30, so 10:07 IST is 04:37 UTC.
+Berlin in winter (UTC+1) at 09:00 is `"0 8 * * *"`, and New York in winter (UTC-5) at 08:00 is `"0 13 * * *"` (subtracting a
+negative offset adds hours). If the result crosses midnight, the UTC day changes too, which matters for weekday-only
+schedules. Places with daylight saving time shift by an hour for part of the year, because the cron stays
+in UTC. GitHub documents an optional `timezone:` key for schedules, but it was ignored in this repository's runs, so
+stick to UTC. The `timezone` in `config.yaml` is separate: it only sets the dates written to the sheet.
+
+`"37 2 * * 1-5"` would be 08:07 IST on weekdays. Avoid minute `0`: GitHub is busiest at the start of every hour and can
 delay or even drop scheduled runs then, so a few minutes past the hour is more reliable. It also pauses
 schedules in repositories with no activity for 60 days (it emails you; re-enable from the Actions tab).
 
